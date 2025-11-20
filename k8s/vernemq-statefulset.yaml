@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vernemq
+  labels:
+    app: vernemq
+spec:
+  serviceName: "vernemq-headless"
+  replicas: 3  # Change this value to scale the cluster
+  selector:
+    matchLabels:
+      app: vernemq
+  template:
+    metadata:
+      labels:
+        app: vernemq
+    spec:
+      serviceAccountName: vernemq
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: vernemq
+        image: vernemq/vernemq:2.1.1-alpine
+        ports:
+        - name: mqtt
+          containerPort: 1883
+          protocol: TCP
+        - name: websocket
+          containerPort: 8080
+          protocol: TCP
+        - name: clustering
+          containerPort: 44053
+          protocol: TCP
+        - name: http-metrics
+          containerPort: 8888
+          protocol: TCP
+        - name: epmd
+          containerPort: 4369
+          protocol: TCP
+        - name: dist-start
+          containerPort: 9100
+          protocol: TCP
+        - name: dist-end
+          containerPort: 9109
+          protocol: TCP
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DOCKER_VERNEMQ_DISCOVERY_KUBERNETES
+          value: "1"
+        - name: DOCKER_VERNEMQ_KUBERNETES_LABEL_SELECTOR
+          value: "app=vernemq"
+        - name: DOCKER_VERNEMQ_KUBERNETES_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: DOCKER_VERNEMQ_KUBERNETES_APP_LABEL
+          value: "vernemq"
+        - name: DOCKER_VERNEMQ_ERLANG__DISTRIBUTION__PORT_RANGE__MINIMUM
+          value: "9100"
+        - name: DOCKER_VERNEMQ_ERLANG__DISTRIBUTION__PORT_RANGE__MAXIMUM
+          value: "9109"
+        - name: DOCKER_VERNEMQ_ACCEPT_EULA
+          value: "yes"
+        - name: DOCKER_VERNEMQ_ALLOW_ANONYMOUS
+          value: "on"
+        - name: DOCKER_VERNEMQ_ALLOW_REGISTER_DURING_NETSPLIT
+          value: "off"
+        - name: DOCKER_VERNEMQ_CLUSTER__LEAVE_ON_SHUTDOWN
+          value: "on"
+        - name: DOCKER_VERNEMQ_LOG__CONSOLE__LEVEL
+          value: "info"
+        - name: DOCKER_VERNEMQ_SHARED_SUBSCRIPTION_POLICY
+          value: "prefer_local"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        volumeMounts:
+        - name: vernemq-data
+          mountPath: /vernemq/data
+        - name: config
+          mountPath: /vernemq/etc/vernemq.conf.local
+          subPath: vernemq.conf
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8888
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8888
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: config
+        configMap:
+          name: vernemq-config
+  volumeClaimTemplates:
+  - metadata:
+      name: vernemq-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 5Gi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vernemq
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vernemq
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - list
+  - get
+  - watch
+- apiGroups:
+  - "apps"
+  resources:
+  - statefulsets
+  verbs:
+  - get
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vernemq
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vernemq
+subjects:
+- kind: ServiceAccount
+  name: vernemq

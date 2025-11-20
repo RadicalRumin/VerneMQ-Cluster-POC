@@ -1,0 +1,46 @@
+# Kustomization file for VerneMQ POC
+# Use this with 'kubectl apply -k .' to deploy all resources at once
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: default
+
+# Common labels applied to all resources
+commonLabels:
+  project: vernemq-poc
+  managed-by: kustomize
+
+# Resources to deploy
+resources:
+  - vernemq-configmap.yaml
+  - vernemq-statefulset.yaml
+  - vernemq-service.yaml
+  - haproxy-configmap.yaml
+  - haproxy-deployment.yaml
+
+# Configuration transformers
+replicas:
+  - name: vernemq
+    count: 3
+  - name: haproxy
+    count: 2
+
+# Resource patches
+patches:
+  # Patch to change VerneMQ replicas
+  - target:
+      kind: StatefulSet
+      name: vernemq
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+
+
+# Images (use specific versions in production)
+images:
+  - name: vernemq/vernemq
+    newTag: 2.1.1-alpine
+  - name: haproxy
+    newTag: 2.8-alpine

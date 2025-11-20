@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vernemq-config
+  labels:
+    app: vernemq
+data:
+ vernemq.conf: |
+    accept_eula = yes
+    allow_anonymous = on
+    listener.http.default = 0.0.0.0:8888
+    listener.tcp.default = 0.0.0.0:1883
+    listener.ws.default = 0.0.0.0:8080
+    listener.tcp.proxy_protocol = on

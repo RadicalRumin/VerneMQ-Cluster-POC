@@ -1,0 +1,40 @@
+# Generated bridge configurations
+config/bridges/*.conf
+
+# Kubernetes secrets
+*.key
+*.crt
+*.pem
+*.p12
+secrets/
+
+# Temporary files
+*.tmp
+*.log
+*.swp
+*~
+
+# IDE files
+.vscode/
+.idea/
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# PowerShell module cache
+PSScriptAnalyzerSettings.psd1
+
+# Test outputs
+test-results/
+coverage/
+
+# Local environment files
+.env
+.env.local
+
+# Helm charts (if added later)
+charts/*.tgz
+VerneMQ_POC.zip
